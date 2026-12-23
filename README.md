@@ -15,9 +15,10 @@ npm run dev
 
 ## Status
 
-Day 1 of 10 (22 Dec 2026): project scaffold, this README and an
-example CSV. Upload, preview and the duplicate and empty-cell
-checks are added one slice at a time over the next days.
+Day 2 of 10 (23 Dec 2026): upload a CSV file and preview the first
+20 rows in a table, with the row and column count. Parsing is done
+by PapaParse in the browser, so quoted commas stay inside one cell.
+The duplicate and empty-cell checks are added over the next days.
 
 The example file (`app/public/example.csv`) has one duplicate row
 and one empty cell on purpose, so the checks have something to find.
