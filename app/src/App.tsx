@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 2: upload a CSV, parse it in the browser, preview the first 20 rows.
-// Duplicate and empty-cell checks come in the next slices.
+// Day 3: upload a CSV, preview the first 20 rows, and flag duplicate rows.
+// Empty-cell checks come in the next slice.
 
 type Sheet = {
   fileName: string;
@@ -44,6 +44,24 @@ export default function App() {
   }
 
   const previewRows = sheet ? sheet.rows.slice(0, 20) : [];
+
+  // A row is a duplicate when every cell matches an earlier row exactly.
+  // duplicateOf maps the row index to the first row it copies (0-based).
+  const duplicateOf = new Map<number, number>();
+  if (sheet) {
+    const firstSeen = new Map<string, number>();
+    sheet.rows.forEach((row, index) => {
+      const key = JSON.stringify(
+        sheet.columns.map((_, cellIndex) => row[cellIndex] ?? ""),
+      );
+      const first = firstSeen.get(key);
+      if (first === undefined) {
+        firstSeen.set(key, index);
+      } else {
+        duplicateOf.set(index, first);
+      }
+    });
+  }
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-4 py-8">
@@ -94,6 +112,13 @@ export default function App() {
                 ? " Showing the first 20 rows."
                 : " Showing all rows."}
             </p>
+            <p className="mt-2 text-base font-semibold">
+              {duplicateOf.size === 0
+                ? "No duplicate rows found."
+                : duplicateOf.size === 1
+                  ? "1 duplicate row found. Duplicate rows are marked in the table."
+                  : `${duplicateOf.size} duplicate rows found. Duplicate rows are marked in the table.`}
+            </p>
 
             <div className="mt-3 overflow-x-auto border border-stone-400 bg-white">
               <table className="w-full border-collapse text-left text-sm">
@@ -109,9 +134,23 @@ export default function App() {
                 </thead>
                 <tbody>
                   {previewRows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className={rowIndex % 2 === 1 ? "bg-stone-100" : ""}>
+                    <tr
+                      key={rowIndex}
+                      className={
+                        duplicateOf.has(rowIndex)
+                          ? "bg-amber-100"
+                          : rowIndex % 2 === 1
+                            ? "bg-stone-100"
+                            : ""
+                      }
+                    >
                       <th scope="row" className="px-3 py-2 font-normal text-stone-600">
                         {rowIndex + 1}
+                        {duplicateOf.has(rowIndex) && (
+                          <span className="block text-xs font-semibold text-amber-900">
+                            Duplicate of row {(duplicateOf.get(rowIndex) ?? 0) + 1}
+                          </span>
+                        )}
                       </th>
                       {sheet.columns.map((_, cellIndex) => (
                         <td key={cellIndex} className="border-t border-stone-200 px-3 py-2">
