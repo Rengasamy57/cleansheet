@@ -15,10 +15,11 @@ npm run dev
 
 ## Status
 
-Day 2 of 10 (23 Dec 2026): upload a CSV file and preview the first
-20 rows in a table, with the row and column count. Parsing is done
-by PapaParse in the browser, so quoted commas stay inside one cell.
-The duplicate and empty-cell checks are added over the next days.
+Day 3 of 10 (24 Dec 2026): upload a CSV file, preview the first
+20 rows in a table, and see duplicate rows counted and marked in
+the table (with the row they copy). Parsing is done by PapaParse
+in the browser, so quoted commas stay inside one cell. The
+empty-cell check is added next.
 
 The example file (`app/public/example.csv`) has one duplicate row
 and one empty cell on purpose, so the checks have something to find.
