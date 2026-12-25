@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 3: upload a CSV, preview the first 20 rows, and flag duplicate rows.
-// Empty-cell checks come in the next slice.
+// Day 4: upload a CSV, preview the first 20 rows, and flag duplicate
+// rows and empty cells, with totals for rows, columns and issues.
 
 type Sheet = {
   fileName: string;
@@ -63,6 +63,23 @@ export default function App() {
     });
   }
 
+  // An empty cell is a missing cell, or one with only spaces in it.
+  // Counted across all rows, not just the preview.
+  let emptyCellCount = 0;
+  const rowsWithEmptyCells = new Set<number>();
+  if (sheet) {
+    sheet.rows.forEach((row, rowIndex) => {
+      sheet.columns.forEach((_, cellIndex) => {
+        if ((row[cellIndex] ?? "").trim() === "") {
+          emptyCellCount += 1;
+          rowsWithEmptyCells.add(rowIndex);
+        }
+      });
+    });
+  }
+
+  const issueCount = duplicateOf.size + emptyCellCount;
+
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-4 py-8">
       <header className="border-b-2 border-green-800 pb-4">
@@ -113,12 +130,26 @@ export default function App() {
                 : " Showing all rows."}
             </p>
             <p className="mt-2 text-base font-semibold">
-              {duplicateOf.size === 0
-                ? "No duplicate rows found."
-                : duplicateOf.size === 1
-                  ? "1 duplicate row found. Duplicate rows are marked in the table."
-                  : `${duplicateOf.size} duplicate rows found. Duplicate rows are marked in the table.`}
+              {issueCount === 0
+                ? "No issues found. No duplicate rows and no empty cells."
+                : `${issueCount} ${issueCount === 1 ? "issue" : "issues"} found in total.`}
             </p>
+            <ul className="mt-1 list-disc pl-5 text-base">
+              <li>
+                {duplicateOf.size === 0
+                  ? "No duplicate rows."
+                  : duplicateOf.size === 1
+                    ? "1 duplicate row, marked in the table."
+                    : `${duplicateOf.size} duplicate rows, marked in the table.`}
+              </li>
+              <li>
+                {emptyCellCount === 0
+                  ? "No empty cells."
+                  : emptyCellCount === 1
+                    ? `1 empty cell in row ${[...rowsWithEmptyCells][0] + 1}, marked in the table.`
+                    : `${emptyCellCount} empty cells in ${rowsWithEmptyCells.size} ${rowsWithEmptyCells.size === 1 ? "row" : "rows"}, marked in the table.`}
+              </li>
+            </ul>
 
             <div className="mt-3 overflow-x-auto border border-stone-400 bg-white">
               <table className="w-full border-collapse text-left text-sm">
@@ -152,16 +183,40 @@ export default function App() {
                           </span>
                         )}
                       </th>
-                      {sheet.columns.map((_, cellIndex) => (
-                        <td key={cellIndex} className="border-t border-stone-200 px-3 py-2">
-                          {row[cellIndex] ?? ""}
-                        </td>
-                      ))}
+                      {sheet.columns.map((_, cellIndex) => {
+                        const value = row[cellIndex] ?? "";
+                        const isEmpty = value.trim() === "";
+                        return (
+                          <td
+                            key={cellIndex}
+                            className={
+                              isEmpty
+                                ? "border-t border-stone-200 bg-red-100 px-3 py-2"
+                                : "border-t border-stone-200 px-3 py-2"
+                            }
+                          >
+                            {isEmpty ? (
+                              <span className="text-xs font-semibold text-red-900">
+                                Empty
+                              </span>
+                            ) : (
+                              value
+                            )}
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            {sheet.rows.length > 20 && issueCount > 0 && (
+              <p className="mt-3 text-sm text-stone-700">
+                Counts cover all {sheet.rows.length} rows. Marks show only in
+                the first 20 rows above.
+              </p>
+            )}
 
             {sheet.rows.length === 0 && (
               <p className="mt-3 text-base">
