@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 4: upload a CSV, preview the first 20 rows, and flag duplicate
-// rows and empty cells, with totals for rows, columns and issues.
+// Day 5: upload a CSV, preview the first 20 rows, flag duplicate
+// rows and empty cells, then remove duplicates after a preview.
 
 type Sheet = {
   fileName: string;
@@ -13,11 +13,15 @@ type Sheet = {
 export default function App() {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState("");
+  const [showRemovePreview, setShowRemovePreview] = useState(false);
+  const [removedCount, setRemovedCount] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
   function handleFile(file: File | undefined) {
     if (!file) return;
     setError("");
+    setShowRemovePreview(false);
+    setRemovedCount(0);
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSheet(null);
@@ -41,6 +45,22 @@ export default function App() {
         setError("Could not read that file. Check it is a plain CSV and try again.");
       },
     });
+  }
+
+  function removeDuplicates() {
+    if (!sheet) return;
+    const seen = new Set<string>();
+    const kept = sheet.rows.filter((row) => {
+      const key = JSON.stringify(
+        sheet.columns.map((_, cellIndex) => row[cellIndex] ?? ""),
+      );
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    setRemovedCount(sheet.rows.length - kept.length);
+    setSheet({ ...sheet, rows: kept });
+    setShowRemovePreview(false);
   }
 
   const previewRows = sheet ? sheet.rows.slice(0, 20) : [];
@@ -150,6 +170,60 @@ export default function App() {
                     : `${emptyCellCount} empty cells in ${rowsWithEmptyCells.size} ${rowsWithEmptyCells.size === 1 ? "row" : "rows"}, marked in the table.`}
               </li>
             </ul>
+
+            {removedCount > 0 && (
+              <p className="mt-3 border border-green-800 bg-green-50 px-4 py-3 text-base text-green-900">
+                Removed {removedCount} duplicate{" "}
+                {removedCount === 1 ? "row" : "rows"}. The table below is the
+                cleaned data. Your original file is unchanged.
+              </p>
+            )}
+
+            {duplicateOf.size > 0 && !showRemovePreview && (
+              <button
+                type="button"
+                onClick={() => setShowRemovePreview(true)}
+                className="mt-4 min-h-11 bg-green-800 px-5 py-2 font-semibold text-white hover:bg-green-900"
+              >
+                Remove duplicate rows
+              </button>
+            )}
+
+            {duplicateOf.size > 0 && showRemovePreview && (
+              <div className="mt-4 border border-amber-800 bg-amber-50 p-4">
+                <h3 className="text-base font-semibold">
+                  Preview before removing
+                </h3>
+                <p className="mt-1 text-base">
+                  This will remove {duplicateOf.size} duplicate{" "}
+                  {duplicateOf.size === 1 ? "row" : "rows"}:{" "}
+                  {[...duplicateOf.entries()]
+                    .map(
+                      ([row, first]) =>
+                        `row ${row + 1} (same as row ${first + 1})`,
+                    )
+                    .join(", ")}
+                  . Rows left after: {sheet.rows.length - duplicateOf.size}{" "}
+                  of {sheet.rows.length}. Nothing changes until you apply.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={removeDuplicates}
+                    className="min-h-11 bg-green-800 px-5 py-2 font-semibold text-white hover:bg-green-900"
+                  >
+                    Apply removal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRemovePreview(false)}
+                    className="min-h-11 border border-stone-500 bg-white px-5 py-2 font-semibold hover:bg-stone-100"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="mt-3 overflow-x-auto border border-stone-400 bg-white">
               <table className="w-full border-collapse text-left text-sm">
