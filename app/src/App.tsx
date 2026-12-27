@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 5: upload a CSV, preview the first 20 rows, flag duplicate
-// rows and empty cells, then remove duplicates after a preview.
+// Day 6: upload a CSV, preview the first 20 rows, flag duplicate
+// rows and empty cells, remove duplicates after a preview, and
+// choose to leave empty cells or remove their rows after a preview.
 
 type Sheet = {
   fileName: string;
@@ -15,6 +16,9 @@ export default function App() {
   const [error, setError] = useState("");
   const [showRemovePreview, setShowRemovePreview] = useState(false);
   const [removedCount, setRemovedCount] = useState(0);
+  const [showEmptyPreview, setShowEmptyPreview] = useState(false);
+  const [emptyChoice, setEmptyChoice] = useState<"leave" | "remove">("leave");
+  const [emptyMessage, setEmptyMessage] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   function handleFile(file: File | undefined) {
@@ -22,6 +26,9 @@ export default function App() {
     setError("");
     setShowRemovePreview(false);
     setRemovedCount(0);
+    setShowEmptyPreview(false);
+    setEmptyChoice("leave");
+    setEmptyMessage("");
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSheet(null);
@@ -61,6 +68,26 @@ export default function App() {
     setRemovedCount(sheet.rows.length - kept.length);
     setSheet({ ...sheet, rows: kept });
     setShowRemovePreview(false);
+  }
+
+  function applyEmptyChoice() {
+    if (!sheet) return;
+    if (emptyChoice === "leave") {
+      setEmptyMessage(
+        "Empty cells left unchanged. The table still shows them marked, and your original file is unchanged.",
+      );
+      setShowEmptyPreview(false);
+      return;
+    }
+    const kept = sheet.rows.filter((row) =>
+      sheet.columns.every((_, cellIndex) => (row[cellIndex] ?? "").trim() !== ""),
+    );
+    const removed = sheet.rows.length - kept.length;
+    setSheet({ ...sheet, rows: kept });
+    setEmptyMessage(
+      `Removed ${removed} ${removed === 1 ? "row" : "rows"} with empty cells. The table below is the cleaned data. Your original file is unchanged.`,
+    );
+    setShowEmptyPreview(false);
   }
 
   const previewRows = sheet ? sheet.rows.slice(0, 20) : [];
@@ -217,6 +244,79 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowRemovePreview(false)}
+                    className="min-h-11 border border-stone-500 bg-white px-5 py-2 font-semibold hover:bg-stone-100"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {emptyMessage && (
+              <p className="mt-3 border border-green-800 bg-green-50 px-4 py-3 text-base text-green-900">
+                {emptyMessage}
+              </p>
+            )}
+
+            {emptyCellCount > 0 && !showEmptyPreview && (
+              <button
+                type="button"
+                onClick={() => setShowEmptyPreview(true)}
+                className="mt-4 ml-0 block min-h-11 bg-green-800 px-5 py-2 font-semibold text-white hover:bg-green-900 sm:ml-3 sm:inline-block"
+              >
+                Handle empty cells
+              </button>
+            )}
+
+            {emptyCellCount > 0 && showEmptyPreview && (
+              <div className="mt-4 border border-amber-800 bg-amber-50 p-4">
+                <h3 className="text-base font-semibold">
+                  Preview before handling empty cells
+                </h3>
+                <fieldset className="mt-3">
+                  <legend className="text-base font-semibold">
+                    What should happen to rows with empty cells?
+                  </legend>
+                  <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-base">
+                    <input
+                      type="radio"
+                      name="empty-choice"
+                      value="leave"
+                      checked={emptyChoice === "leave"}
+                      onChange={() => setEmptyChoice("leave")}
+                      className="h-5 w-5"
+                    />
+                    Leave them unchanged
+                  </label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base">
+                    <input
+                      type="radio"
+                      name="empty-choice"
+                      value="remove"
+                      checked={emptyChoice === "remove"}
+                      onChange={() => setEmptyChoice("remove")}
+                      className="h-5 w-5"
+                    />
+                    Remove rows with empty cells
+                  </label>
+                </fieldset>
+                <p className="mt-2 text-base">
+                  {emptyChoice === "leave"
+                    ? `This keeps all ${sheet.rows.length} rows as they are. The ${emptyCellCount} empty ${emptyCellCount === 1 ? "cell stays" : "cells stay"} marked in the table.`
+                    : `This will remove ${rowsWithEmptyCells.size} ${rowsWithEmptyCells.size === 1 ? "row" : "rows"}: ${[...rowsWithEmptyCells].map((row) => `row ${row + 1}`).join(", ")}. Rows left after: ${sheet.rows.length - rowsWithEmptyCells.size} of ${sheet.rows.length}.`}{" "}
+                  Nothing changes until you apply.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={applyEmptyChoice}
+                    className="min-h-11 bg-green-800 px-5 py-2 font-semibold text-white hover:bg-green-900"
+                  >
+                    Apply choice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowEmptyPreview(false)}
                     className="min-h-11 border border-stone-500 bg-white px-5 py-2 font-semibold hover:bg-stone-100"
                   >
                     Cancel
