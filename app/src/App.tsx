@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 6: upload a CSV, preview the first 20 rows, flag duplicate
-// rows and empty cells, remove duplicates after a preview, and
-// choose to leave empty cells or remove their rows after a preview.
+// Day 7: upload a CSV, preview the first 20 rows, flag duplicate
+// rows and empty cells, remove duplicates after a preview, choose
+// to leave empty cells or remove their rows after a preview, and
+// download the cleaned CSV with the original column names kept.
 
 type Sheet = {
   fileName: string;
@@ -19,6 +20,7 @@ export default function App() {
   const [showEmptyPreview, setShowEmptyPreview] = useState(false);
   const [emptyChoice, setEmptyChoice] = useState<"leave" | "remove">("leave");
   const [emptyMessage, setEmptyMessage] = useState("");
+  const [downloadMessage, setDownloadMessage] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   function handleFile(file: File | undefined) {
@@ -29,6 +31,7 @@ export default function App() {
     setShowEmptyPreview(false);
     setEmptyChoice("leave");
     setEmptyMessage("");
+    setDownloadMessage("");
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSheet(null);
@@ -65,6 +68,7 @@ export default function App() {
       seen.add(key);
       return true;
     });
+    setDownloadMessage("");
     setRemovedCount(sheet.rows.length - kept.length);
     setSheet({ ...sheet, rows: kept });
     setShowRemovePreview(false);
@@ -79,6 +83,7 @@ export default function App() {
       setShowEmptyPreview(false);
       return;
     }
+    setDownloadMessage("");
     const kept = sheet.rows.filter((row) =>
       sheet.columns.every((_, cellIndex) => (row[cellIndex] ?? "").trim() !== ""),
     );
@@ -88,6 +93,34 @@ export default function App() {
       `Removed ${removed} ${removed === 1 ? "row" : "rows"} with empty cells. The table below is the cleaned data. Your original file is unchanged.`,
     );
     setShowEmptyPreview(false);
+  }
+
+  function downloadCleanedCsv() {
+    if (!sheet) return;
+    // PapaParse writes the CSV back, so a cell with a comma in it
+    // (like "Madurai, South") stays inside quotes as one cell.
+    // Every row is padded to the column count, so no cell shifts.
+    const csv = Papa.unparse([
+      sheet.columns,
+      ...sheet.rows.map((row) =>
+        sheet.columns.map((_, cellIndex) => row[cellIndex] ?? ""),
+      ),
+    ]);
+    const baseName = sheet.fileName.replace(/\.csv$/i, "");
+    const downloadName = `cleaned-${baseName}.csv`;
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = downloadName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setDownloadMessage(
+      `Downloaded ${downloadName} with ${sheet.rows.length} ${sheet.rows.length === 1 ? "row" : "rows"} and the same column names. Your original file is unchanged.`,
+    );
   }
 
   const previewRows = sheet ? sheet.rows.slice(0, 20) : [];
@@ -324,6 +357,32 @@ export default function App() {
                 </div>
               </div>
             )}
+
+            <div className="mt-5 border border-green-800 bg-green-50 p-4">
+              <h3 className="text-base font-semibold">Download cleaned CSV</h3>
+              <p className="mt-1 text-base">
+                This downloads the table below as it is now:{" "}
+                {sheet.rows.length}{" "}
+                {sheet.rows.length === 1 ? "row" : "rows"},{" "}
+                {sheet.columns.length} columns, same column names.
+                {issueCount > 0
+                  ? ` ${issueCount} ${issueCount === 1 ? "issue is" : "issues are"} still in the data, so fix ${issueCount === 1 ? "it" : "them"} above first if you do not want ${issueCount === 1 ? "it" : "them"} in the download.`
+                  : " No issues are left in the data."}{" "}
+                Your original file is not changed.
+              </p>
+              <button
+                type="button"
+                onClick={downloadCleanedCsv}
+                className="mt-3 min-h-11 bg-green-800 px-5 py-2 font-semibold text-white hover:bg-green-900"
+              >
+                Download cleaned CSV
+              </button>
+              {downloadMessage && (
+                <p className="mt-3 text-base font-semibold text-green-900">
+                  {downloadMessage}
+                </p>
+              )}
+            </div>
 
             <div className="mt-3 overflow-x-auto border border-stone-400 bg-white">
               <table className="w-full border-collapse text-left text-sm">
