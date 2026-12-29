@@ -15,7 +15,7 @@ npm run dev
 
 ## Status
 
-Day 7 of 10 (28 Dec 2026): upload a CSV file, preview the first
+Day 8 of 10 (29 Dec 2026): upload a CSV file, preview the first
 20 rows in a table, and see duplicate rows and empty cells
 counted and marked in the table, with totals for rows, columns
 and issues. A cell with only spaces counts as empty. Parsing is
@@ -29,7 +29,15 @@ never modified. The cleaned data can now be downloaded as a new
 CSV file (`cleaned-<your-file>.csv`) with the same column names;
 PapaParse writes it back, so cells with commas stay quoted as one
 cell. If issues are still in the data, the download box says so
-before you download.
+before you download. Bad files now get a clear message instead of
+a broken table: a file that is not .csv, an empty 0-byte file, a
+binary file renamed to .csv, quotes that are not closed, blank
+lines only, or a blank first row with no column names. Files that
+open but look odd (blank or repeated column names, rows wider
+than the header, header row only) show a warning that says what
+to watch. A "Check another file" button clears the table so a new
+file can be picked, and the same file can be picked again after
+an error.
 
 The example file (`app/public/example.csv`) has one duplicate row
 and one empty cell on purpose, so the checks have something to find.
