@@ -1,15 +1,20 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 7: upload a CSV, preview the first 20 rows, flag duplicate
+// Day 8: upload a CSV, preview the first 20 rows, flag duplicate
 // rows and empty cells, remove duplicates after a preview, choose
 // to leave empty cells or remove their rows after a preview, and
 // download the cleaned CSV with the original column names kept.
+// Bad files get a clear message instead of a broken table: wrong
+// type, empty file, binary file, broken quotes, or no header row.
+// Odd but usable files (blank or repeated column names, rows wider
+// than the header) open with a warning that says what to watch.
 
 type Sheet = {
   fileName: string;
   columns: string[];
   rows: string[][];
+  warnings: string[];
 };
 
 export default function App() {
@@ -23,7 +28,19 @@ export default function App() {
   const [downloadMessage, setDownloadMessage] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
-  function handleFile(file: File | undefined) {
+  function clearAll() {
+    setSheet(null);
+    setError("");
+    setShowRemovePreview(false);
+    setRemovedCount(0);
+    setShowEmptyPreview(false);
+    setEmptyChoice("leave");
+    setEmptyMessage("");
+    setDownloadMessage("");
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
+  async function handleFile(file: File | undefined) {
     if (!file) return;
     setError("");
     setShowRemovePreview(false);
@@ -35,20 +52,101 @@ export default function App() {
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSheet(null);
-      setError("That is not a .csv file. Pick a CSV file and try again.");
+      setError(
+        `"${file.name}" is not a .csv file. Pick a CSV file and try again.`,
+      );
+      return;
+    }
+    if (file.size === 0) {
+      setSheet(null);
+      setError(
+        `"${file.name}" is empty, 0 bytes. There is nothing in it to check.`,
+      );
+      return;
+    }
+    // A renamed photo or zip still ends in .csv, but it has null
+    // bytes in it. Plain CSV text never does.
+    const start = await file.slice(0, 4096).text();
+    if (start.includes("\0")) {
+      setSheet(null);
+      setError(
+        `"${file.name}" does not look like plain CSV text. It may be another kind of file with .csv added to the name.`,
+      );
+      return;
+    }
+
+    // PapaParse skips a first row of only commas as an empty line,
+    // which would quietly turn the first data row into the header.
+    const firstLine = start.split(/\r?\n/)[0] ?? "";
+    if (/^[\s,;]+$/.test(firstLine) && firstLine.includes(",")) {
+      setSheet(null);
+      setError(
+        `The first row of "${file.name}" is blank, so there are no column names to read. Put column names in the first row and try again.`,
+      );
       return;
     }
 
     Papa.parse<string[]>(file, {
       skipEmptyLines: "greedy",
       complete: (result) => {
+        const quoteError = result.errors.find(
+          (parseError) => parseError.type === "Quotes",
+        );
+        if (quoteError) {
+          setSheet(null);
+          setError(
+            `The quotes in "${file.name}" are not closed properly, so rows cannot be read safely. Fix the quotes and try again.`,
+          );
+          return;
+        }
         const [header, ...rows] = result.data;
         if (!header || header.length === 0) {
           setSheet(null);
-          setError("This file looks empty. There is no header row to read.");
+          setError(
+            `"${file.name}" has no readable rows. It may be only blank lines.`,
+          );
           return;
         }
-        setSheet({ fileName: file.name, columns: header, rows });
+        if (header.every((column) => column.trim() === "")) {
+          setSheet(null);
+          setError(
+            `The first row of "${file.name}" is blank, so there are no column names to read. Put column names in the first row and try again.`,
+          );
+          return;
+        }
+        const warnings: string[] = [];
+        const blankNames = header.filter(
+          (column) => column.trim() === "",
+        ).length;
+        if (blankNames > 0) {
+          warnings.push(
+            `${blankNames} column ${blankNames === 1 ? "name is" : "names are"} blank in the first row.`,
+          );
+        }
+        const seenNames = new Set<string>();
+        const repeatedNames = new Set<string>();
+        header.forEach((column) => {
+          const name = column.trim().toLowerCase();
+          if (name && seenNames.has(name)) repeatedNames.add(column.trim());
+          seenNames.add(name);
+        });
+        if (repeatedNames.size > 0) {
+          warnings.push(
+            `Column ${repeatedNames.size === 1 ? "name" : "names"} repeated in the first row: ${[...repeatedNames].join(", ")}.`,
+          );
+        }
+        const wideRows = rows.filter((row) => row.length > header.length);
+        if (wideRows.length > 0) {
+          warnings.push(
+            `${wideRows.length} ${wideRows.length === 1 ? "row has" : "rows have"} more cells than the ${header.length} columns. Extra cells are not shown in the table and will not be in the download.`,
+          );
+        }
+        if (rows.length === 0) {
+          warnings.push(
+            "Only the header row is in this file. There are no data rows to check.",
+          );
+        }
+        setSheet({ fileName: file.name, columns: header, rows, warnings });
       },
       error: () => {
         setSheet(null);
@@ -183,7 +281,10 @@ export default function App() {
             type="file"
             accept=".csv,text/csv"
             className="mt-3 block w-full text-base file:mr-3 file:min-h-11 file:border-0 file:bg-green-800 file:px-5 file:py-2 file:font-semibold file:text-white hover:file:bg-green-900"
-            onChange={(event) => handleFile(event.target.files?.[0])}
+            onChange={(event) => {
+              void handleFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
           />
           <p className="mt-3 text-sm">
             No file handy?{" "}
@@ -195,14 +296,43 @@ export default function App() {
         </div>
 
         {error && (
-          <p role="alert" className="mt-4 border border-red-800 bg-red-50 px-4 py-3 text-base text-red-900">
-            {error}
-          </p>
+          <div role="alert" className="mt-4 border border-red-800 bg-red-50 px-4 py-3 text-red-900">
+            <p className="text-base font-semibold">That file could not be checked.</p>
+            <p className="mt-1 text-base">{error}</p>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="mt-3 min-h-11 border border-red-800 bg-white px-5 py-2 font-semibold text-red-900 hover:bg-red-100"
+            >
+              Clear and pick another file
+            </button>
+          </div>
         )}
 
         {sheet && (
           <section className="mt-6" aria-label="CSV preview">
-            <h2 className="text-lg font-semibold">{sheet.fileName}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">{sheet.fileName}</h2>
+              <button
+                type="button"
+                onClick={clearAll}
+                className="min-h-11 border border-stone-500 bg-white px-5 py-2 font-semibold hover:bg-stone-100"
+              >
+                Check another file
+              </button>
+            </div>
+            {sheet.warnings.length > 0 && (
+              <div className="mt-3 border border-amber-800 bg-amber-50 px-4 py-3 text-amber-900">
+                <p className="text-base font-semibold">
+                  This file opened, but check {sheet.warnings.length === 1 ? "this" : "these"} first:
+                </p>
+                <ul className="mt-1 list-disc pl-5 text-base">
+                  {sheet.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <p className="mt-1 text-sm text-stone-700">
               {sheet.rows.length} rows, {sheet.columns.length} columns.
               {sheet.rows.length > 20
@@ -451,11 +581,6 @@ export default function App() {
               </p>
             )}
 
-            {sheet.rows.length === 0 && (
-              <p className="mt-3 text-base">
-                Only the header row is in this file. There are no data rows to check.
-              </p>
-            )}
           </section>
         )}
       </main>
