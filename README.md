@@ -15,7 +15,7 @@ npm run dev
 
 ## Status
 
-Day 8 of 10 (29 Dec 2026): upload a CSV file, preview the first
+Day 9 of 10 (30 Dec 2026): upload a CSV file, preview the first
 20 rows in a table, and see duplicate rows and empty cells
 counted and marked in the table, with totals for rows, columns
 and issues. A cell with only spaces counts as empty. Parsing is
@@ -37,7 +37,14 @@ open but look odd (blank or repeated column names, rows wider
 than the header, header row only) show a warning that says what
 to watch. A "Check another file" button clears the table so a new
 file can be picked, and the same file can be picked again after
-an error.
+an error. Rows with fewer cells than the columns now warn too,
+with the missing cells shown as empty, and if cleaning removes
+every data row the page says so before you download. Sample
+cases in `app/tests/sample-cases.mjs` check the tricky inputs:
+quoted commas, a quoted line break, escaped quotes, an empty
+file, blank lines only, a header-only file, an all-duplicate
+file, a short row, and the download round trip. Run them with
+`node tests/sample-cases.mjs` from the `app` folder.
 
 The example file (`app/public/example.csv`) has one duplicate row
 and one empty cell on purpose, so the checks have something to find.
