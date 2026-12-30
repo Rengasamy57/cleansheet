@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import Papa from "papaparse";
 
-// Day 8: upload a CSV, preview the first 20 rows, flag duplicate
+// Day 9: upload a CSV, preview the first 20 rows, flag duplicate
 // rows and empty cells, remove duplicates after a preview, choose
 // to leave empty cells or remove their rows after a preview, and
 // download the cleaned CSV with the original column names kept.
@@ -139,6 +139,12 @@ export default function App() {
         if (wideRows.length > 0) {
           warnings.push(
             `${wideRows.length} ${wideRows.length === 1 ? "row has" : "rows have"} more cells than the ${header.length} columns. Extra cells are not shown in the table and will not be in the download.`,
+          );
+        }
+        const shortRows = rows.filter((row) => row.length < header.length);
+        if (shortRows.length > 0) {
+          warnings.push(
+            `${shortRows.length} ${shortRows.length === 1 ? "row has" : "rows have"} fewer cells than the ${header.length} columns. The missing cells are shown as empty.`,
           );
         }
         if (rows.length === 0) {
@@ -366,6 +372,13 @@ export default function App() {
                 Removed {removedCount} duplicate{" "}
                 {removedCount === 1 ? "row" : "rows"}. The table below is the
                 cleaned data. Your original file is unchanged.
+              </p>
+            )}
+
+            {sheet.rows.length === 0 && (removedCount > 0 || emptyMessage) && (
+              <p className="mt-3 border border-amber-800 bg-amber-50 px-4 py-3 text-base text-amber-900">
+                No data rows are left after cleaning. A download now will
+                have only the column names. Your original file is unchanged.
               </p>
             )}
 
